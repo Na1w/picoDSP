@@ -17,6 +17,8 @@ pub enum SystemCommand {
 }
 
 pub static AUDIO_CHANNEL: Channel<CriticalSectionRawMutex, AudioData, 4> = Channel::new();
+pub static USB_AUDIO_INTERNAL_CHANNEL: Channel<CriticalSectionRawMutex, AudioData, 2> =
+    Channel::new();
 pub static PRESET_CHANNEL: Channel<CriticalSectionRawMutex, Preset, 1> = Channel::new();
 pub static COMMAND_CHANNEL: Channel<CriticalSectionRawMutex, SystemCommand, 2> = Channel::new();
 

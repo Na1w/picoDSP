@@ -421,197 +421,156 @@ pub async fn midi_task(
                                             && msg[2] == SYSEX_MODEL
                                         {
                                             let cmd = msg[3];
-                                                match cmd {
-                                                    CMD_DUMP_REQ => {
-                                                        log_midi!("SysEx: Dump Request\r\n");
-                                                        let mut raw_data = vec![0u8; 4096];
-                                                        storage.read_raw(&mut raw_data).await;
+                                            match cmd {
+                                                CMD_DUMP_REQ => {
+                                                    log_midi!("SysEx: Dump Request\r\n");
+                                                    let mut raw_data = vec![0u8; 4096];
+                                                    storage.read_raw(&mut raw_data).await;
 
-                                                        let p1 = [
-                                                            0x04,
-                                                            SYSEX_START,
-                                                            SYSEX_ID,
-                                                            SYSEX_MODEL,
-                                                        ];
-                                                        let _ = sender.write_packet(&p1).await;
+                                                    let p1 =
+                                                        [0x04, SYSEX_START, SYSEX_ID, SYSEX_MODEL];
+                                                    let _ = sender.write_packet(&p1).await;
 
-                                                        let h0 = (raw_data[0] >> 4) & 0x0F;
-                                                        let l0 = raw_data[0] & 0x0F;
-                                                        let p2 = [0x04, CMD_WRITE_REQ, h0, l0];
-                                                        let _ = sender.write_packet(&p2).await;
+                                                    let h0 = (raw_data[0] >> 4) & 0x0F;
+                                                    let l0 = raw_data[0] & 0x0F;
+                                                    let p2 = [0x04, CMD_WRITE_REQ, h0, l0];
+                                                    let _ = sender.write_packet(&p2).await;
 
-                                                        let mut encoded_buf = vec![0u8; 8190];
-                                                        let mut enc_idx = 0;
-                                                        for byte in raw_data.iter().skip(1) {
-                                                            encoded_buf[enc_idx] =
-                                                                (byte >> 4) & 0x0F;
-                                                            encoded_buf[enc_idx + 1] = byte & 0x0F;
-                                                            enc_idx += 2;
-                                                        }
-
-                                                        let mut i = 0;
-                                                        let mut f7_sent = false;
-                                                        let mut packet_count = 2;
-
-                                                        while i < encoded_buf.len() {
-                                                            let remaining = encoded_buf.len() - i;
-                                                            if remaining >= 3 {
-                                                                let _ = sender
-                                                                    .write_packet(&[
-                                                                        0x04,
-                                                                        encoded_buf[i],
-                                                                        encoded_buf[i + 1],
-                                                                        encoded_buf[i + 2],
-                                                                    ])
-                                                                    .await;
-                                                                i += 3;
-                                                                packet_count += 1;
-                                                            } else {
-                                                                let packet = if remaining == 2 {
-                                                                    [
-                                                                        0x07,
-                                                                        encoded_buf[i],
-                                                                        encoded_buf[i + 1],
-                                                                        0xF7,
-                                                                    ]
-                                                                } else if remaining == 1 {
-                                                                    [
-                                                                        0x06,
-                                                                        encoded_buf[i],
-                                                                        0xF7,
-                                                                        0x00,
-                                                                    ]
-                                                                } else {
-                                                                    [0x05, 0xF7, 0x00, 0x00]
-                                                                };
-
-                                                                let _ = sender
-                                                                    .write_packet(&packet)
-                                                                    .await;
-                                                                packet_count += 1;
-                                                                f7_sent = true;
-                                                                break;
-                                                            }
-                                                        }
-
-                                                        if !f7_sent {
-                                                            let p_end = [0x05, 0xF7, 0x00, 0x00];
-                                                            let _ =
-                                                                sender.write_packet(&p_end).await;
-                                                            packet_count += 1;
-                                                        }
-                                                        log_midi!(
-                                                            "SysEx: Dump Sent ({} packets)\r\n",
-                                                            packet_count
-                                                        );
+                                                    let mut encoded_buf = vec![0u8; 8190];
+                                                    let mut enc_idx = 0;
+                                                    for byte in raw_data.iter().skip(1) {
+                                                        encoded_buf[enc_idx] = (byte >> 4) & 0x0F;
+                                                        encoded_buf[enc_idx + 1] = byte & 0x0F;
+                                                        enc_idx += 2;
                                                     }
-                                                    CMD_WRITE_REQ => {
-                                                        log_midi!(
-                                                            "SysEx: Write Request ({} bytes)\r\n",
-                                                            msg.len()
-                                                        );
-                                                        let encoded_data = &msg[4..msg.len() - 1];
-                                                        if encoded_data.len() == 8192 {
-                                                            let mut decoded_data = vec![0u8; 4096];
-                                                            for i in 0..4096 {
-                                                                let h = encoded_data[i * 2];
-                                                                let l = encoded_data[i * 2 + 1];
-                                                                decoded_data[i] =
-                                                                    (h << 4) | (l & 0x0F);
-                                                            }
 
-                                                            let magic = u32::from_le_bytes([
-                                                                decoded_data[0],
-                                                                decoded_data[1],
-                                                                decoded_data[2],
-                                                                decoded_data[3],
-                                                            ]);
-                                                            let version = u32::from_le_bytes([
-                                                                decoded_data[4],
-                                                                decoded_data[5],
-                                                                decoded_data[6],
-                                                                decoded_data[7],
-                                                            ]);
+                                                    let mut i = 0;
+                                                    let mut f7_sent = false;
+                                                    let mut packet_count = 2;
 
-                                                            if magic == STORAGE_MAGIC
-                                                                && version == STORAGE_VERSION
+                                                    while i < encoded_buf.len() {
+                                                        let remaining = encoded_buf.len() - i;
+                                                        if remaining >= 3 {
+                                                            let _ = sender
+                                                                .write_packet(&[
+                                                                    0x04,
+                                                                    encoded_buf[i],
+                                                                    encoded_buf[i + 1],
+                                                                    encoded_buf[i + 2],
+                                                                ])
+                                                                .await;
+                                                            i += 3;
+                                                            packet_count += 1;
+                                                        } else {
+                                                            let packet = if remaining == 2 {
+                                                                [
+                                                                    0x07,
+                                                                    encoded_buf[i],
+                                                                    encoded_buf[i + 1],
+                                                                    0xF7,
+                                                                ]
+                                                            } else if remaining == 1 {
+                                                                [0x06, encoded_buf[i], 0xF7, 0x00]
+                                                            } else {
+                                                                [0x05, 0xF7, 0x00, 0x00]
+                                                            };
+
+                                                            let _ =
+                                                                sender.write_packet(&packet).await;
+                                                            packet_count += 1;
+                                                            f7_sent = true;
+                                                            break;
+                                                        }
+                                                    }
+
+                                                    if !f7_sent {
+                                                        let p_end = [0x05, 0xF7, 0x00, 0x00];
+                                                        let _ = sender.write_packet(&p_end).await;
+                                                        packet_count += 1;
+                                                    }
+                                                    log_midi!(
+                                                        "SysEx: Dump Sent ({} packets)\r\n",
+                                                        packet_count
+                                                    );
+                                                }
+                                                CMD_WRITE_REQ => {
+                                                    log_midi!(
+                                                        "SysEx: Write Request ({} bytes)\r\n",
+                                                        msg.len()
+                                                    );
+                                                    let encoded_data = &msg[4..msg.len() - 1];
+                                                    if encoded_data.len() == 8192 {
+                                                        let mut decoded_data = vec![0u8; 4096];
+                                                        for i in 0..4096 {
+                                                            let h = encoded_data[i * 2];
+                                                            let l = encoded_data[i * 2 + 1];
+                                                            decoded_data[i] = (h << 4) | (l & 0x0F);
+                                                        }
+
+                                                        let magic = u32::from_le_bytes([
+                                                            decoded_data[0],
+                                                            decoded_data[1],
+                                                            decoded_data[2],
+                                                            decoded_data[3],
+                                                        ]);
+                                                        let version = u32::from_le_bytes([
+                                                            decoded_data[4],
+                                                            decoded_data[5],
+                                                            decoded_data[6],
+                                                            decoded_data[7],
+                                                        ]);
+
+                                                        if magic == STORAGE_MAGIC
+                                                            && version == STORAGE_VERSION
+                                                        {
+                                                            storage.write_raw(&decoded_data).await;
+                                                            log_midi!("SysEx: Write Success\r\n");
+
+                                                            let _ = sender
+                                                                .write_packet(&[
+                                                                    0x04,
+                                                                    SYSEX_START,
+                                                                    SYSEX_ID,
+                                                                    SYSEX_MODEL,
+                                                                ])
+                                                                .await;
+                                                            let _ = sender
+                                                                .write_packet(&[
+                                                                    0x06,
+                                                                    CMD_WRITE_SUCCESS,
+                                                                    SYSEX_END,
+                                                                    0x00,
+                                                                ])
+                                                                .await;
+
+                                                            if let Some(preset) = storage
+                                                                .load_preset(current_preset_index)
+                                                                .await
                                                             {
-                                                                storage
-                                                                    .write_raw(&decoded_data)
-                                                                    .await;
-                                                                log_midi!(
-                                                                    "SysEx: Write Success\r\n"
+                                                                log_midi!("Reloading active preset {}\r\n", current_preset_index);
+                                                                let cutoff_norm =
+                                                                    libm::log10f(
+                                                                        preset.filter.cutoff / 20.0,
+                                                                    ) / libm::log10f(1000.0);
+                                                                midi_control.set_parameter_1(
+                                                                    cutoff_norm.clamp(0.0, 1.0),
+                                                                );
+                                                                let res_norm =
+                                                                    (preset.filter.resonance
+                                                                        - 0.707)
+                                                                        / 9.3;
+                                                                midi_control.set_parameter_2(
+                                                                    res_norm.clamp(0.0, 1.0),
+                                                                );
+                                                                midi_control.set_portamento(
+                                                                    preset.portamento,
                                                                 );
 
-                                                                let _ = sender
-                                                                    .write_packet(&[
-                                                                        0x04,
-                                                                        SYSEX_START,
-                                                                        SYSEX_ID,
-                                                                        SYSEX_MODEL,
-                                                                    ])
-                                                                    .await;
-                                                                let _ = sender
-                                                                    .write_packet(&[
-                                                                        0x06,
-                                                                        CMD_WRITE_SUCCESS,
-                                                                        SYSEX_END,
-                                                                        0x00,
-                                                                    ])
-                                                                    .await;
-
-                                                                if let Some(preset) = storage
-                                                                    .load_preset(
-                                                                        current_preset_index,
-                                                                    )
-                                                                    .await
-                                                                {
-                                                                    log_midi!("Reloading active preset {}\r\n", current_preset_index);
-                                                                    let cutoff_norm = libm::log10f(
-                                                                        preset.filter.cutoff / 20.0,
-                                                                    )
-                                                                        / libm::log10f(1000.0);
-                                                                    midi_control.set_parameter_1(
-                                                                        cutoff_norm.clamp(0.0, 1.0),
-                                                                    );
-                                                                    let res_norm =
-                                                                        (preset.filter.resonance
-                                                                            - 0.707)
-                                                                            / 9.3;
-                                                                    midi_control.set_parameter_2(
-                                                                        res_norm.clamp(0.0, 1.0),
-                                                                    );
-                                                                    midi_control.set_portamento(
-                                                                        preset.portamento,
-                                                                    );
-
-                                                                    let _ = PRESET_CHANNEL
-                                                                        .try_send(preset);
-                                                                }
-                                                            } else {
-                                                                log_midi!("SysEx: Invalid Magic/Version ({:X}, {})\r\n", magic, version);
-                                                                let _ = sender
-                                                                    .write_packet(&[
-                                                                        0x04,
-                                                                        SYSEX_START,
-                                                                        SYSEX_ID,
-                                                                        SYSEX_MODEL,
-                                                                    ])
-                                                                    .await;
-                                                                let _ = sender
-                                                                    .write_packet(&[
-                                                                        0x07,
-                                                                        CMD_WRITE_ERROR,
-                                                                        ERR_BAD_MAGIC,
-                                                                        SYSEX_END,
-                                                                    ])
-                                                                    .await;
+                                                                let _ =
+                                                                    PRESET_CHANNEL.try_send(preset);
                                                             }
                                                         } else {
-                                                            log_midi!(
-                                                                "SysEx: Invalid Length ({})\r\n",
-                                                                encoded_data.len()
-                                                            );
+                                                            log_midi!("SysEx: Invalid Magic/Version ({:X}, {})\r\n", magic, version);
                                                             let _ = sender
                                                                 .write_packet(&[
                                                                     0x04,
@@ -624,14 +583,36 @@ pub async fn midi_task(
                                                                 .write_packet(&[
                                                                     0x07,
                                                                     CMD_WRITE_ERROR,
-                                                                    ERR_BAD_LENGTH,
+                                                                    ERR_BAD_MAGIC,
                                                                     SYSEX_END,
                                                                 ])
                                                                 .await;
                                                         }
+                                                    } else {
+                                                        log_midi!(
+                                                            "SysEx: Invalid Length ({})\r\n",
+                                                            encoded_data.len()
+                                                        );
+                                                        let _ = sender
+                                                            .write_packet(&[
+                                                                0x04,
+                                                                SYSEX_START,
+                                                                SYSEX_ID,
+                                                                SYSEX_MODEL,
+                                                            ])
+                                                            .await;
+                                                        let _ = sender
+                                                            .write_packet(&[
+                                                                0x07,
+                                                                CMD_WRITE_ERROR,
+                                                                ERR_BAD_LENGTH,
+                                                                SYSEX_END,
+                                                            ])
+                                                            .await;
                                                     }
-                                                    _ => {}
                                                 }
+                                                _ => {}
+                                            }
                                         }
                                     }
                                 }
