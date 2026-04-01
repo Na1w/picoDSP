@@ -417,9 +417,10 @@ pub async fn midi_task(
                                         if msg.len() >= 5
                                             && msg[0] == SYSEX_START
                                             && msg[msg.len() - 1] == SYSEX_END
+                                            && msg[1] == SYSEX_ID
+                                            && msg[2] == SYSEX_MODEL
                                         {
-                                            if msg[1] == SYSEX_ID && msg[2] == SYSEX_MODEL {
-                                                let cmd = msg[3];
+                                            let cmd = msg[3];
                                                 match cmd {
                                                     CMD_DUMP_REQ => {
                                                         log_midi!("SysEx: Dump Request\r\n");
@@ -631,7 +632,6 @@ pub async fn midi_task(
                                                     }
                                                     _ => {}
                                                 }
-                                            }
                                         }
                                     }
                                 }

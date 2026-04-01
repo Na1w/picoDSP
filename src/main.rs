@@ -39,6 +39,11 @@ bind_interrupts!(pub struct Irqs {
     USBCTRL_IRQ => InterruptHandler<USB>;
 });
 
+bind_interrupts!(pub struct PioIrqs {
+    PIO0_IRQ_0 => embassy_rp::pio::InterruptHandler<embassy_rp::peripherals::PIO0>;
+    PIO1_IRQ_0 => embassy_rp::pio::InterruptHandler<embassy_rp::peripherals::PIO1>;
+});
+
 fn init_heap() {
     static mut HEAP_MEM: [MaybeUninit<u8>; HEAP_SIZE] = [MaybeUninit::uninit(); HEAP_SIZE];
     unsafe {
@@ -97,5 +102,18 @@ async fn main(spawner: Spawner) {
         },
     );
 
-    core0::main_task(spawner, p.USB, p.PIN_25, midi_control, storage).await;
+    core0::main_task(
+        spawner,
+        p.USB,
+        p.PIN_25,
+        midi_control,
+        storage,
+        p.PIO0,
+        p.DMA_CH1,
+        p.PIN_18,
+        p.PIN_19,
+        p.PIN_20,
+        p.PIN_21,
+    )
+    .await;
 }

@@ -133,6 +133,7 @@ fn osc(wf: Waveform, level: f32, octave: f32, detune: f32, vib: bool) -> OscSett
             Waveform::Saw => 2,
             Waveform::Square => 3,
             Waveform::WhiteNoise => 4,
+            Waveform::NaiveSaw => 5,
         },
         level,
         octave,

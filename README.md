@@ -20,8 +20,20 @@ This project serves as a flagship implementation of `infinitedsp-core` in an emb
 
 *   **Raspberry Pi Pico 2** (RP2350)
 *   Micro-USB cable
+*   (Optional) **I2S DAC** (e.g., PCM5102A, ES9023, CS4344) for standalone operation.
 
-*Note: No external DAC (Digital-to-Analog Converter) is strictly required as the audio is streamed via USB. However, there are plans to extend the code to support I2S DACs and DIN MIDI in the future.*
+### I2S Connection Map
+
+| Pico 2 Pin | I2S Function | DAC Pin (PCM5102A) |
+|------------|--------------|-------------------|
+| **GP18**   | BCLK         | BCK               |
+| **GP19**   | LRCK         | LCK               |
+| **GP20**   | DATA (DIN)   | DIN               |
+| **GP21**   | **MCLK**     | SCK (Optional*)   |
+| **GND**    | Ground       | GND               |
+| **3.3V**   | Power        | VCC               |
+
+*\*Note: For PCM5102A, if you don't connect MCLK (SCK), ensure the SCK pin on the DAC board is tied to GND (often done via a solder bridge on common modules).*
 
 ## Getting Started
 
